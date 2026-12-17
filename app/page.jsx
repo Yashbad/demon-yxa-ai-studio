@@ -6,15 +6,58 @@ import { useState } from "react";
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [style, setStyle] = useState("Cinematic");
-  const [duration, setDuration] = useState("5 seconds");
+  const [duration, setDuration] = useState("5");
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
 
-  function generateVideo() {
+  async function generateVideo() {
     if (!prompt.trim()) {
       setStatus("Please enter your video idea first.");
       return;
     }
-    setStatus("Your video prompt is ready. AI engine integration is the next step.");
+
+    setLoading(true);
+    setVideoUrl("");
+    setStatus("Submitting your video request...");
+
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate",
+          prompt: `${prompt}. Visual style: ${style}.`,
+          seconds: duration
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Video request failed.");
+      }
+
+      const url =
+        data.url ||
+        data.video_url ||
+        data.data?.url ||
+        data.data?.video_url;
+
+      if (url) {
+        setVideoUrl(url);
+        setStatus("Video is ready!");
+      } else {
+        setStatus(
+          "Request submitted. Provider response: " +
+          JSON.stringify(data)
+        );
+      }
+    } catch (error) {
+      setStatus(error.message || "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -40,7 +83,7 @@ export default function Home() {
           id="prompt"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Example: A royal man walking through a cinematic city at night..."
+          placeholder="Describe your video..."
           rows={6}
           style={{
             width: "100%",
@@ -89,12 +132,13 @@ export default function Home() {
             borderRadius: "8px"
           }}
         >
-          <option>5 seconds</option>
-          <option>10 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
         </select>
 
         <button
           onClick={generateVideo}
+          disabled={loading}
           style={{
             width: "100%",
             padding: "18px",
@@ -104,16 +148,37 @@ export default function Home() {
             border: "none",
             borderRadius: "6px",
             fontWeight: "bold",
-            fontSize: "16px"
+            fontSize: "16px",
+            opacity: loading ? 0.6 : 1
           }}
         >
-          CREATE VIDEO →
+          {loading ? "PLEASE WAIT..." : "CREATE VIDEO →"}
         </button>
 
         {status && (
           <p style={{ marginTop: "20px", color: "#d8b77b" }}>
             {status}
           </p>
+        )}
+
+        {videoUrl && (
+          <div style={{ marginTop: "24px" }}>
+            <video
+              src={videoUrl}
+              controls
+              playsInline
+              style={{ width: "100%", borderRadius: "10px" }}
+            />
+            <a
+              href={videoUrl}
+              target="_blank"
+              rel="noreferrer"
+              download
+              style={{ display: "block", marginTop: "15px", color: "#d8b77b" }}
+            >
+              Download Video
+            </a>
+          </div>
         )}
       </section>
 
